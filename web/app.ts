@@ -9,6 +9,62 @@ const resultsEl = document.getElementById('results') as HTMLElement;
 const scoreSummaryEl = document.getElementById('score-summary') as HTMLParagraphElement;
 const presetPortraitEl = document.getElementById('preset-portrait') as HTMLParagraphElement;
 const aiPortraitEl = document.getElementById('ai-portrait') as HTMLParagraphElement;
+const resetBtnEl = document.getElementById('reset-btn') as HTMLButtonElement | null;
+
+const STORAGE_KEY = 'portrait_cli_web_state_v1';
+
+interface SavedQuizState {
+  answers: Record<number, ScaleAnswer>;
+  totalScore: number;
+  maxScore: number;
+  presetPortrait: string;
+  aiPortrait: string;
+}
+
+function saveQuizState(state: SavedQuizState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ігноруємо помилку, якщо сховище недоступне
+  }
+}
+
+function loadQuizState(): SavedQuizState | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as SavedQuizState) : null;
+  } catch {
+    return null;
+  }
+}
+
+function applySavedAnswers(answers: Record<number, ScaleAnswer>): void {
+  for (const q of QUESTIONS) {
+    const val = answers[q.id];
+    if (!val) continue;
+    const input = document.querySelector(
+      `input[name="q-${q.id}"][value="${val}"]`
+    ) as HTMLInputElement | null;
+    if (input) {
+      input.checked = true;
+    }
+  }
+}
+
+function clearSavedQuiz(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ігноруємо помилку очищення
+  }
+
+  quizFormEl.reset();
+  scoreSummaryEl.textContent = '';
+  presetPortraitEl.textContent = '';
+  aiPortraitEl.textContent = '';
+  resultsEl.classList.add('hidden');
+  questionsListEl.scrollIntoView({ behavior: 'smooth' });
+}
 
 function renderQuestions(): void {
   const htmlParts: string[] = [];
@@ -40,10 +96,21 @@ function renderQuestions(): void {
   questionsListEl.innerHTML = htmlParts.join('');
 }
 
+function showSavedState(state: SavedQuizState): void {
+  applySavedAnswers(state.answers);
+  scoreSummaryEl.textContent = `Ваш підсумковий бал: ${state.totalScore} із ${state.maxScore}`;
+  presetPortraitEl.textContent = state.presetPortrait;
+  aiPortraitEl.textContent = state.aiPortrait;
+  resultsEl.classList.remove('hidden');
+}
+
+resetBtnEl?.addEventListener('click', clearSavedQuiz);
+
 quizFormEl.addEventListener('submit', async (event) => {
   event.preventDefault();
 
   const answered: AnsweredQuestion[] = [];
+  const answersMap: Record<number, ScaleAnswer> = {};
 
   for (let i = 0; i < QUESTIONS.length; i++) {
     const q = QUESTIONS[i];
@@ -59,6 +126,7 @@ quizFormEl.addEventListener('submit', async (event) => {
     const answer = Number(checked.value) as ScaleAnswer;
     const pointsEarned = scoreAnswer(q, answer);
 
+    answersMap[q.id] = answer;
     answered.push({
       question: q,
       answer,
@@ -68,13 +136,29 @@ quizFormEl.addEventListener('submit', async (event) => {
 
   const totalScore = calculateTotalScore(answered);
   const maxScore = QUESTIONS.length * 5;
+  const presetPortrait = getPresetPortrait(totalScore);
+  const aiPortrait = await mockAiPortrait('');
 
   scoreSummaryEl.textContent = `Ваш підсумковий бал: ${totalScore} із ${maxScore}`;
-  presetPortraitEl.textContent = getPresetPortrait(totalScore);
-  aiPortraitEl.textContent = await mockAiPortrait('');
+  presetPortraitEl.textContent = presetPortrait;
+  aiPortraitEl.textContent = aiPortrait;
 
   resultsEl.classList.remove('hidden');
+
+  saveQuizState({
+    answers: answersMap,
+    totalScore,
+    maxScore,
+    presetPortrait,
+    aiPortrait,
+  });
+
   resultsEl.scrollIntoView({ behavior: 'smooth' });
 });
 
 renderQuestions();
+
+const savedState = loadQuizState();
+if (savedState) {
+  showSavedState(savedState);
+}
