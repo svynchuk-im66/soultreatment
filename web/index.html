@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Персоналізований портрет (1–5)</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <h1>Персоналізований портрет</h1>
+        <p class="subtitle">Оцініть кожне запитання за шкалою від 1 до 5.</p>
+      </header>
+
+      <form id="quiz-form" class="quiz-form">
+        <div id="questions-list" class="questions-list"></div>
+
+        <div class="actions">
+          <button type="submit" class="btn btn-primary">Отримати портрет</button>
+        </div>
+      </form>
+
+      <section id="results" class="results hidden" aria-live="polite">
+        <p id="score-summary" class="score-summary"></p>
+
+        <div class="cards-grid">
+          <article class="card">
+            <h2>Заготовлений портрет (за тестом)</h2>
+            <p id="preset-portrait" class="card-text"></p>
+          </article>
+
+          <article class="card card-muted">
+            <h2>ШІ-погляд</h2>
+            <p id="ai-portrait" class="card-text">поки недоступно</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="./js/web/app.js"></script>
+  </body>
+</html>
