@@ -1,87 +1,97 @@
-import { QUESTIONS, calculateTotalScore, scoreAnswer } from '../src/domain/questions.js';
-import { getPresetPortrait } from '../src/domain/portrait.js';
-import type { AnsweredQuestion, ScaleAnswer } from '../src/domain/types.js';
+import type { AnswerOption, AnswerValue, AnsweredQuestion, Question } from '../src/domain/types.js';
 import { mockAiPortrait } from '../src/services/aiService.js';
+import { METHODOLOGIES, getMethodologyById, type MethodologyConfig } from './methods.js';
+import {
+  clearMethodState,
+  loadMethodState,
+  saveMethodState,
+  type SavedMethodState,
+} from './storage.js';
 
+const pageSubtitleEl = document.getElementById('page-subtitle') as HTMLParagraphElement;
+const homeScreenEl = document.getElementById('home-screen') as HTMLElement;
+const methodsListEl = document.getElementById('methods-list') as HTMLDivElement;
+
+const quizScreenEl = document.getElementById('quiz-screen') as HTMLElement;
+const backToHomeBtnEl = document.getElementById('back-to-home-btn') as HTMLButtonElement;
 const questionsListEl = document.getElementById('questions-list') as HTMLDivElement;
 const quizFormEl = document.getElementById('quiz-form') as HTMLFormElement;
 const resultsEl = document.getElementById('results') as HTMLElement;
 const scoreSummaryEl = document.getElementById('score-summary') as HTMLParagraphElement;
 const presetPortraitEl = document.getElementById('preset-portrait') as HTMLParagraphElement;
 const aiPortraitEl = document.getElementById('ai-portrait') as HTMLParagraphElement;
-const resetBtnEl = document.getElementById('reset-btn') as HTMLButtonElement | null;
+const resetBtnEl = document.getElementById('reset-btn') as HTMLButtonElement;
 
-const STORAGE_KEY = 'portrait_cli_web_state_v1';
+let activeMethod: MethodologyConfig | null = null;
 
-interface SavedQuizState {
-  answers: Record<number, ScaleAnswer>;
-  totalScore: number;
-  maxScore: number;
-  presetPortrait: string;
-  aiPortrait: string;
+function getQuestionOptions(q: Question, method: MethodologyConfig): AnswerOption[] {
+  return q.options && q.options.length > 0 ? q.options : method.options;
 }
 
-function saveQuizState(state: SavedQuizState): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ігноруємо помилку, якщо сховище недоступне
-  }
+function parseInputValue(rawValue: string, q: Question, method: MethodologyConfig): AnswerValue {
+  const opts = getQuestionOptions(q, method);
+  const matched = opts.find((opt) => String(opt.value) === rawValue);
+  return matched ? matched.value : rawValue;
 }
 
-function loadQuizState(): SavedQuizState | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as SavedQuizState) : null;
-  } catch {
-    return null;
-  }
+function renderHomeScreen(): void {
+  activeMethod = null;
+  pageSubtitleEl.textContent = 'Оберіть методику для проходження.';
+  homeScreenEl.classList.remove('hidden');
+  quizScreenEl.classList.add('hidden');
+
+  const cardsHtml = METHODOLOGIES.map((method) => {
+    const saved = loadMethodState(method.id);
+    const statusText = saved
+      ? `Збережено: ${saved.totalScore} із ${saved.maxScore}`
+      : 'Ще не пройдено';
+
+    return `
+      <article class="card">
+        <h2>${method.title}</h2>
+        <p class="card-text">${method.description}</p>
+        <p class="card-text" style="margin-top: 8px; font-weight: 600;">${statusText}</p>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" data-method-id="${method.id}">
+            ${saved ? 'Відкрити / Пройти знову' : 'Обрати методику'}
+          </button>
+        </div>
+      </article>
+    `;
+  });
+
+  methodsListEl.innerHTML = cardsHtml.join('');
+
+  const selectButtons = methodsListEl.querySelectorAll<HTMLButtonElement>('button[data-method-id]');
+  selectButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-method-id');
+      if (!id) return;
+      const found = getMethodologyById(id);
+      if (found) {
+        openMethodology(found);
+      }
+    });
+  });
 }
 
-function applySavedAnswers(answers: Record<number, ScaleAnswer>): void {
-  for (const q of QUESTIONS) {
-    const val = answers[q.id];
-    if (!val) continue;
-    const input = document.querySelector(
-      `input[name="q-${q.id}"][value="${val}"]`
-    ) as HTMLInputElement | null;
-    if (input) {
-      input.checked = true;
-    }
-  }
-}
-
-function clearSavedQuiz(): void {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ігноруємо помилку очищення
-  }
-
-  quizFormEl.reset();
-  scoreSummaryEl.textContent = '';
-  presetPortraitEl.textContent = '';
-  aiPortraitEl.textContent = '';
-  resultsEl.classList.add('hidden');
-  questionsListEl.scrollIntoView({ behavior: 'smooth' });
-}
-
-function renderQuestions(): void {
+function renderQuestions(method: MethodologyConfig): void {
   const htmlParts: string[] = [];
 
-  for (let i = 0; i < QUESTIONS.length; i++) {
-    const q = QUESTIONS[i];
+  for (let i = 0; i < method.questions.length; i++) {
+    const q = method.questions[i];
     const cleanText = q.text.replace(/^\d+\.\s*/, '');
+    const opts = getQuestionOptions(q, method);
 
-    const radios: string[] = [];
-    for (let val = 1; val <= 5; val++) {
-      radios.push(`
+    const radios = opts.map((opt) => {
+      const valStr = String(opt.value);
+      return `
         <label class="scale-option">
-          <input type="radio" name="q-${q.id}" value="${val}" required />
-          <span>${val}</span>
+          <input type="radio" name="q-${q.id}" value="${valStr}" required />
+          <span>${opt.label}</span>
         </label>
-      `);
-    }
+      `;
+    });
 
     htmlParts.push(`
       <div class="question-card">
@@ -96,35 +106,87 @@ function renderQuestions(): void {
   questionsListEl.innerHTML = htmlParts.join('');
 }
 
-function showSavedState(state: SavedQuizState): void {
-  applySavedAnswers(state.answers);
-  scoreSummaryEl.textContent = `Ваш підсумковий бал: ${state.totalScore} із ${state.maxScore}`;
+function applySavedAnswers(method: MethodologyConfig, answers: Record<number, AnswerValue>): void {
+  for (const q of method.questions) {
+    const val = answers[q.id];
+    if (val === undefined) continue;
+    const escapedVal = CSS.escape(String(val));
+    const input = document.querySelector(
+      `input[name="q-${q.id}"][value="${escapedVal}"]`
+    ) as HTMLInputElement | null;
+    if (input) {
+      input.checked = true;
+    }
+  }
+}
+
+function showSavedResult(state: SavedMethodState): void {
+  scoreSummaryEl.textContent =
+    state.summaryText ?? `Ваш підсумковий бал: ${state.totalScore} із ${state.maxScore}`;
   presetPortraitEl.textContent = state.presetPortrait;
-  aiPortraitEl.textContent = state.aiPortrait;
+  aiPortraitEl.textContent = state.aiPortrait || 'поки недоступно';
   resultsEl.classList.remove('hidden');
 }
 
-resetBtnEl?.addEventListener('click', clearSavedQuiz);
+function hideResultsOnly(): void {
+  scoreSummaryEl.textContent = '';
+  presetPortraitEl.textContent = '';
+  aiPortraitEl.textContent = 'поки недоступно';
+  resultsEl.classList.add('hidden');
+}
+
+function openMethodology(method: MethodologyConfig): void {
+  activeMethod = method;
+  pageSubtitleEl.textContent = `${method.title} — ${method.description}`;
+
+  homeScreenEl.classList.add('hidden');
+  quizScreenEl.classList.remove('hidden');
+
+  quizFormEl.reset();
+  hideResultsOnly();
+  renderQuestions(method);
+
+  const saved = loadMethodState(method.id);
+  if (saved) {
+    applySavedAnswers(method, saved.answers);
+    showSavedResult(saved);
+  }
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+backToHomeBtnEl.addEventListener('click', () => {
+  renderHomeScreen();
+});
+
+resetBtnEl.addEventListener('click', () => {
+  if (!activeMethod) return;
+  clearMethodState(activeMethod.id);
+  quizFormEl.reset();
+  hideResultsOnly();
+  questionsListEl.scrollIntoView({ behavior: 'smooth' });
+});
 
 quizFormEl.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (!activeMethod) return;
 
   const answered: AnsweredQuestion[] = [];
-  const answersMap: Record<number, ScaleAnswer> = {};
+  const answersMap: Record<number, AnswerValue> = {};
 
-  for (let i = 0; i < QUESTIONS.length; i++) {
-    const q = QUESTIONS[i];
+  for (let i = 0; i < activeMethod.questions.length; i++) {
+    const q = activeMethod.questions[i];
     const checked = document.querySelector(
       `input[name="q-${q.id}"]:checked`
     ) as HTMLInputElement | null;
 
     if (!checked) {
-      alert(`Будь ласка, оберіть оцінку (1–5) для запитання №${q.id}.`);
+      alert(`Будь ласка, оберіть варіант відповіді для запитання №${q.id}.`);
       return;
     }
 
-    const answer = Number(checked.value) as ScaleAnswer;
-    const pointsEarned = scoreAnswer(q, answer);
+    const answer = parseInputValue(checked.value, q, activeMethod);
+    const pointsEarned = activeMethod.scoreQuestion(q, answer);
 
     answersMap[q.id] = answer;
     answered.push({
@@ -134,31 +196,24 @@ quizFormEl.addEventListener('submit', async (event) => {
     });
   }
 
-  const totalScore = calculateTotalScore(answered);
-  const maxScore = QUESTIONS.length * 5;
-  const presetPortrait = getPresetPortrait(totalScore);
+  const evaluated = activeMethod.evaluate(answered);
   const aiPortrait = await mockAiPortrait('');
 
-  scoreSummaryEl.textContent = `Ваш підсумковий бал: ${totalScore} із ${maxScore}`;
-  presetPortraitEl.textContent = presetPortrait;
-  aiPortraitEl.textContent = aiPortrait;
-
-  resultsEl.classList.remove('hidden');
-
-  saveQuizState({
+  const stateToSave: SavedMethodState = {
+    methodId: activeMethod.id,
+    methodTitle: activeMethod.title,
     answers: answersMap,
-    totalScore,
-    maxScore,
-    presetPortrait,
+    totalScore: evaluated.totalScore,
+    maxScore: evaluated.maxScore,
+    presetPortrait: evaluated.presetPortrait,
     aiPortrait,
-  });
+    summaryText: evaluated.summaryText,
+    updatedAt: new Date().toISOString(),
+  };
 
+  saveMethodState(stateToSave);
+  showSavedResult(stateToSave);
   resultsEl.scrollIntoView({ behavior: 'smooth' });
 });
 
-renderQuestions();
-
-const savedState = loadQuizState();
-if (savedState) {
-  showSavedState(savedState);
-}
+renderHomeScreen();

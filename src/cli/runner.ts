@@ -1,6 +1,6 @@
 import * as readline from 'readline';
-import { QUESTIONS, calculateTotalScore, scoreAnswer } from '../domain/questions.js';
-import { buildDeepeningPrompt, getPresetPortrait } from '../domain/portrait.js';
+import { QUESTIONS, calculateTotalScore, scoreAnswer } from '../domain/1/questions.js';
+import { buildDeepeningPrompt, getPresetPortrait } from '../domain/1/portrait.js';
 import { AnsweredQuestion, ScaleAnswer } from '../domain/types.js';
 import { AiPortraitGenerator } from '../services/aiService.js';
 

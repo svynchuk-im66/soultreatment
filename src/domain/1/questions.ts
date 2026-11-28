@@ -1,4 +1,4 @@
-import { AnsweredQuestion, Question, ScaleAnswer } from './types.js';
+import { AnsweredQuestion, Question, ScaleAnswer } from '../types.js';
 
 export const QUESTIONS: Question[] = [
   { id: 1, text: '1. Чи швидко встановлюєте потрібні для Вас контакти, зв\'язки?' },
