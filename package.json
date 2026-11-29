@@ -4,7 +4,7 @@
   "scripts": {
     "build": "tsc",
     "start": "npm run build && node dist/index.js",
-    "build:web": "tsc -p tsconfig.web.json && copy web\\index.html docs\\index.html && copy web\\style.css docs\\style.css && copy web\\yandere.jpg docs\\yandere.jpg"
+    "build:web": "tsc -p tsconfig.web.json && copy web\\index.html docs\\index.html && copy web\\style.css docs\\style.css && xcopy web\\themes docs\\themes /E /I /Y"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

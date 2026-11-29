@@ -43,7 +43,7 @@ export const METHODOLOGIES: MethodologyConfig[] = [
   {
     id: 'communication-style-15',
     title: 'Опитувальник «Визначення переважаючого стилю спілкування особистості»',
-    description: '15 тверджень за шкалою від 1 до 5 для визначення переважаючого стилю спілкування.',
+    description: 'Наскільки Ви комунікабельні?',
     questions: QUESTIONS,
     options: SCALE_1_5_OPTIONS,
     maxPointsPerQuestion: 5,
@@ -62,7 +62,7 @@ export const METHODOLOGIES: MethodologyConfig[] = [
   {
     id: 'thomas-conflict',
     title: 'Виявлення типових способів поведінки в конфліктних ситуаціях (К. Томас)',
-    description: '30 пар альтернативних суджень (а / б) для визначення провідних стилів поведінки.',
+    description: 'Як Ви поводитеся у конфліктних ситуаціях?',
     questions: THOMAS_QUESTIONS,
     options: [],
     maxPointsPerQuestion: 1,
@@ -74,7 +74,7 @@ export const METHODOLOGIES: MethodologyConfig[] = [
         totalScore: maxStyleScore,
         maxScore: 12,
         presetPortrait: getThomasPortrait(scores),
-        summaryText: `Оцінка за 5 стилями поведінки у конфлікті (максимум 12 балів у кожному)`,
+        summaryText: `Оцінка за 5 стилями поведінки у конфлікті`,
       };
     },
   },

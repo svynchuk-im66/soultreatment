@@ -35,8 +35,8 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.runApp = runApp;
 const readline = __importStar(require("readline"));
-const questions_1 = require("../domain/questions");
-const portrait_1 = require("../domain/portrait");
+const questions_js_1 = require("../domain/1/questions.js");
+const portrait_js_1 = require("../domain/1/portrait.js");
 function askQuestion(rl, query) {
     return new Promise((resolve) => {
         rl.question(query, (answer) => {
@@ -74,30 +74,30 @@ async function runApp(deps) {
         console.log('=== Персоналізований портрет (шкала від 1 до 5) ===');
         console.log('Оцініть кожне твердження числом від 1 до 5.\n');
         const answered = [];
-        for (let i = 0; i < questions_1.QUESTIONS.length; i++) {
-            const q = questions_1.QUESTIONS[i];
+        for (let i = 0; i < questions_js_1.QUESTIONS.length; i++) {
+            const q = questions_js_1.QUESTIONS[i];
             // Прибираємо можливий початковий "1." чи "2." з тексту, бо номер уже є у [1/15]
             const cleanText = q.text.replace(/^\d+\.\s*/, '');
-            const answer = await askScale1to5(rl, `[${q.id}/${questions_1.QUESTIONS.length}] ${cleanText} (1..5): `);
-            const pointsEarned = (0, questions_1.scoreAnswer)(q, answer);
+            const answer = await askScale1to5(rl, `[${q.id}/${questions_js_1.QUESTIONS.length}] ${cleanText} (1..5): `);
+            const pointsEarned = (0, questions_js_1.scoreAnswer)(q, answer);
             answered.push({
                 question: q,
                 answer,
                 pointsEarned,
             });
         }
-        const totalScore = (0, questions_1.calculateTotalScore)(answered);
-        console.log(`\nВаш підсумковий бал: ${totalScore} із ${questions_1.QUESTIONS.length * 5}\n`);
-        const presetPortrait = (0, portrait_1.getPresetPortrait)(totalScore);
+        const totalScore = (0, questions_js_1.calculateTotalScore)(answered);
+        console.log(`\nВаш підсумковий бал: ${totalScore} із ${questions_js_1.QUESTIONS.length * 5}\n`);
+        const presetPortrait = (0, portrait_js_1.getPresetPortrait)(totalScore);
         console.log(presetPortrait);
         console.log('');
-        const wantAi = await askYesNo(rl, 'Бажаєте подивитися ШІ-погляд (заглушка з промптом)? (так / ні): ');
+        const wantAi = await askYesNo(rl, 'Бажаєте подивитися ШІ-погляд? (так / ні): ');
         if (wantAi) {
-            const prompt = (0, portrait_1.buildDeepeningPrompt)(answered, totalScore);
+            const prompt = (0, portrait_js_1.buildDeepeningPrompt)(answered, totalScore);
             const aiText = await deps.generateAiPortrait(prompt);
             console.log('\n' + aiText + '\n');
         }
-        console.log('Дякую за роботу! Програму завершено.');
+        console.log('Дякую за роботу!');
     }
     finally {
         rl.close();

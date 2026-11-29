@@ -1,7 +1,30 @@
 import { mockAiPortrait } from '../src/services/aiService.js';
 import { METHODOLOGIES, getMethodologyById } from './methods.js';
 import { clearMethodState, loadMethodState, saveMethodState, } from './storage.js';
+const PSYCH_FACTS = [
+    {
+        text: "Ефект Зейгарник: наш мозок набагато краще пам'ятає незавершені справи та перервані розмови, ніж повністю виконані задачі.",
+        source: 'Когнітивна психологія',
+    },
+    {
+        text: 'Навіть 20 хвилин споглядання природи помітно знижують рівень кортизолу — гормону стресу — без жодних додаткових вправ.',
+        source: 'Нейробіологія та стрес-менеджмент',
+    },
+    {
+        text: 'Ефект прожектора: люди схильні переоцінювати те, наскільки сильно навколишні помічають їхні дрібні помилки чи хвилювання.',
+        source: 'Соціальна психологія',
+    },
+    {
+        text: 'Записування тривожних думок на папір перед сном допомагає розвантажити робочу памʼять і швидше заснути.',
+        source: 'Поведінкова психологія',
+    },
+    {
+        text: 'Дзеркальні нейрони дозволяють нам буквально «зчитувати» емоційний стан співрозмовника через міміку, темп мовлення та інтонацію.',
+        source: 'Нейропсихологія спілкування',
+    },
+];
 const pageSubtitleEl = document.getElementById('page-subtitle');
+const mainScreenEl = document.getElementById('main-screen');
 const homeScreenEl = document.getElementById('home-screen');
 const methodsListEl = document.getElementById('methods-list');
 const quizScreenEl = document.getElementById('quiz-screen');
@@ -13,20 +36,31 @@ const scoreSummaryEl = document.getElementById('score-summary');
 const presetPortraitEl = document.getElementById('preset-portrait');
 const aiPortraitEl = document.getElementById('ai-portrait');
 const resetBtnEl = document.getElementById('reset-btn');
+const randomFactTextEl = document.getElementById('random-fact-text');
+const randomFactSourceEl = document.getElementById('random-fact-source');
+const nextFactBtnEl = document.getElementById('next-fact-btn');
 let activeMethod = null;
-function getQuestionOptions(q, method) {
-    return q.options && q.options.length > 0 ? q.options : method.options;
+let currentFactIndex = Math.floor(Math.random() * PSYCH_FACTS.length);
+function setActiveNav(target) {
+    document.querySelectorAll('.subnav .nav-link').forEach((link) => {
+        link.classList.toggle('active', link.dataset.navTarget === target);
+    });
 }
-function parseInputValue(rawValue, q, method) {
-    const opts = getQuestionOptions(q, method);
-    const matched = opts.find((opt) => String(opt.value) === rawValue);
-    return matched ? matched.value : rawValue;
+function renderMainHub() {
+    activeMethod = null;
+    pageSubtitleEl.textContent = 'Психологічні факти та діагностичні методики.';
+    mainScreenEl?.classList.remove('hidden');
+    homeScreenEl.classList.add('hidden');
+    quizScreenEl.classList.add('hidden');
+    setActiveNav('main');
 }
 function renderHomeScreen() {
     activeMethod = null;
     pageSubtitleEl.textContent = 'Оберіть методику для проходження.';
+    mainScreenEl?.classList.add('hidden');
     homeScreenEl.classList.remove('hidden');
     quizScreenEl.classList.add('hidden');
+    setActiveNav('methods');
     const cardsHtml = METHODOLOGIES.map((method) => {
         const saved = loadMethodState(method.id);
         const statusText = saved
@@ -39,7 +73,7 @@ function renderHomeScreen() {
         <p class="card-text" style="margin-top: 8px; font-weight: 600;">${statusText}</p>
         <div class="actions">
           <button type="button" class="btn btn-primary" data-method-id="${method.id}">
-            ${saved ? 'Відкрити / Пройти знову' : 'Обрати методику'}
+            ${saved ? 'Відкрити' : 'Обрати методику'}
           </button>
         </div>
       </article>
@@ -58,6 +92,14 @@ function renderHomeScreen() {
             }
         });
     });
+}
+function getQuestionOptions(q, method) {
+    return q.options && q.options.length > 0 ? q.options : method.options;
+}
+function parseInputValue(rawValue, q, method) {
+    const opts = getQuestionOptions(q, method);
+    const matched = opts.find((opt) => String(opt.value) === rawValue);
+    return matched ? matched.value : rawValue;
 }
 function renderQuestions(method) {
     const htmlParts = [];
@@ -113,6 +155,7 @@ function hideResultsOnly() {
 function openMethodology(method) {
     activeMethod = method;
     pageSubtitleEl.textContent = `${method.title} — ${method.description}`;
+    mainScreenEl?.classList.add('hidden');
     homeScreenEl.classList.add('hidden');
     quizScreenEl.classList.remove('hidden');
     quizFormEl.reset();
@@ -175,4 +218,97 @@ quizFormEl.addEventListener('submit', async (event) => {
     showSavedResult(stateToSave);
     resultsEl.scrollIntoView({ behavior: 'smooth' });
 });
-renderHomeScreen();
+function renderRandomFact() {
+    const fact = PSYCH_FACTS[currentFactIndex];
+    if (!fact)
+        return;
+    if (randomFactTextEl) {
+        randomFactTextEl.textContent = fact.text;
+    }
+    if (randomFactSourceEl) {
+        randomFactSourceEl.textContent = `Розділ: ${fact.source}`;
+    }
+}
+function initFactWidget() {
+    renderRandomFact();
+    nextFactBtnEl?.addEventListener('click', () => {
+        currentFactIndex = (currentFactIndex + 1) % PSYCH_FACTS.length;
+        renderRandomFact();
+    });
+}
+function initNavigationControls() {
+    document.querySelectorAll('[data-nav-target]').forEach((el) => {
+        el.addEventListener('click', (event) => {
+            event.preventDefault();
+            const target = el.dataset.navTarget;
+            if (target === 'methods') {
+                renderHomeScreen();
+            }
+            else {
+                renderMainHub();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    });
+}
+function applyTheme(theme) {
+    if (theme === 'rose') {
+        document.documentElement.removeAttribute('data-theme');
+    }
+    else {
+        document.documentElement.setAttribute('data-theme', theme);
+    }
+    localStorage.setItem('portrait-theme', theme);
+    document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.setTheme === theme);
+    });
+}
+function initUiControls() {
+    const savedTheme = localStorage.getItem('portrait-theme') || 'rose';
+    applyTheme(savedTheme);
+    document.querySelectorAll('[data-set-theme]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const theme = btn.dataset.setTheme || 'rose';
+            applyTheme(theme);
+        });
+    });
+    const modal = document.getElementById('feature-modal');
+    const modalTitle = document.getElementById('modal-title');
+    const modalDesc = document.getElementById('modal-desc');
+    const modalClose = document.getElementById('modal-close');
+    const messages = {
+        login: {
+            title: 'Вхід у кабінет',
+            desc: 'Авторизація поки недоступна.',
+        },
+        register: {
+            title: 'Реєстрація',
+            desc: 'Створення профілю поки недоступне.',
+        },
+        about: {
+            title: 'Про проєкт',
+            desc: 'Платформа для створення психологічних портретів.',
+        },
+    };
+    document.querySelectorAll('[data-auth-modal]').forEach((trigger) => {
+        trigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            const key = trigger.dataset.authModal || 'login';
+            const info = messages[key];
+            if (info && modalTitle && modalDesc) {
+                modalTitle.textContent = info.title;
+                modalDesc.textContent = info.desc;
+            }
+            modal?.classList.remove('hidden');
+        });
+    });
+    modalClose?.addEventListener('click', () => modal?.classList.add('hidden'));
+    modal?.addEventListener('click', (e) => {
+        if (e.target === modal)
+            modal.classList.add('hidden');
+    });
+}
+initUiControls();
+initFactWidget();
+initNavigationControls();
+renderMainHub();
