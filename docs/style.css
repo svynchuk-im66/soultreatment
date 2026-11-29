@@ -118,7 +118,6 @@ body {
   flex-direction: column;
   font-family: var(--font-main);
   background-color: var(--bg-color);
-  background-image: var(--bg-overlay), var(--bg-image);
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -126,6 +125,20 @@ body {
   color: var(--text-main);
   line-height: 1.55;
   transition: background-color 0.35s ease, color 0.25s ease;
+}
+
+.bg-backdrop {
+  position: fixed;
+  top: 104px; /* під висоту верхньої стрічки та меню */
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image: var(--bg-overlay), var(--bg-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* Верхня стрічка */
